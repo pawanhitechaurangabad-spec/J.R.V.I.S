@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>J.A.R.V.I.S. | Created by PAWAN DNYANOBA GAIKWAD</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    html, body {
+      background-color: #020617;
+      color: #e2e8f0;
+      font-family: 'Rajdhani', sans-serif;
+      user-select: none;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+    .font-orbitron { font-family: 'Orbitron', sans-serif; }
+
+    /* Full-screen wave interference canvas behind HUD */
+    #waveInterferenceCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .hud-layer {
+      position: relative;
+      z-index: 10;
+    }
+
+    @keyframes spinCW { 100% { transform: rotate(360deg); } }
+    @keyframes spinCCW { 100% { transform: rotate(-360deg); } }
+    @keyframes pulseIdle {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 26px rgba(0, 243, 255, 0.8), inset 0 0 16px rgba(0, 243, 255, 0.55); }
+      50% { transform: scale(1.05); box-shadow: 0 0 46px rgba(0, 243, 255, 0.95), inset 0 0 24px rgba(0, 102, 255, 0.75); }
+    }
+    @keyframes pulseListen {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 32px rgba(239, 68, 68, 0.9), inset 0 0 20px rgba(239, 68, 68, 0.65); border-color: #ef4444; }
+      50% { transform: scale(1.12); box-shadow: 0 0 62px rgba(239, 68, 68, 1), inset 0 0 34px rgba(239, 68, 68, 0.8); border-color: #fca5a5; }
+    }
+    @keyframes pulseSpeak {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 32px rgba(16, 185, 129, 0.9), inset 0 0 20px rgba(0, 243, 255, 0.65); border-color: #10b981; }
+      50% { transform: scale(1.09); box-shadow: 0 0 58px rgba(0, 243, 255, 1), inset 0 0 30px rgba(16, 185, 129, 0.75); border-color: #00f3ff; }
+    }
+
+    .ring-cw { animation: spinCW 16s linear infinite; }
+    .ring-ccw { animation: spinCCW 9s linear infinite; }
+    .core-idle { animation: pulseIdle 3s ease-in-out infinite; }
+    .core-listening { animation: pulseListen 0.9s ease-in-out infinite !important; }
+    .core-speaking { animation: pulseSpeak 0.55s ease-in-out infinite !important; }
+
+    #quickWaveOrb {
+      position: fixed;
+      right: 16px;
+      bottom: 84px;
+      width: 62px;
+      height: 62px;
+      z-index: 35;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-thumb { background: rgba(0, 243, 255, 0.45); border-radius: 99px; }
+  </style>
+</head>
+<body class="flex flex-col justify-between p-3 sm:p-5">
+
+  <!-- Full-Screen Circular Wave Interference Canvas -->
+  <canvas id="waveInterferenceCanvas"></canvas>
+
+  <!-- Top Header -->
+  <header class="hud-layer flex items-center justify-between border-b border-cyan-500/30 pb-3 bg-slate-950/35 backdrop-blur-[2px] rounded-t-lg px-1">
+    <div>
+      <div class="flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping"></span>
+        <h1 class="font-orbitron text-lg sm:text-2xl font-black tracking-widest text-cyan-400 drop-shadow-[0_0_10px_rgba(0,243,255,0.85)]">
+          J.A.R.V.I.S.
+        </h1>
+      </div>
+      <p class="text-[11px] sm:text-xs text-cyan-200 tracking-wider uppercase font-bold mt-0.5">
+        CREATOR: <span class="text-white">PAWAN DNYANOBA GAIKWAD</span>
+      </p>
+    </div>
+
+    <div class="flex items-center gap-1.5">
+      <button onclick="toggleLanguage()" id="langBtn" class="px-2.5 py-1.5 rounded border border-amber-400/50 bg-amber-950/50 text-amber-300 text-[11px] font-orbitron font-bold">
+        EN / मराठी
+      </button>
+      <button onclick="openModal('contactsModal')" class="px-2.5 py-1.5 rounded border border-emerald-500/50 bg-emerald-950/50 text-emerald-300 text-[11px] font-orbitron font-bold">
+        ☎ CONTACTS
+      </button>
+      <button onclick="openModal('apiModal')" class="px-2.5 py-1.5 rounded border border-cyan-500/50 bg-cyan-950/50 text-cyan-300 text-[11px] font-orbitron font-bold">
+        ⚙ GEMINI
+      </button>
+    </div>
+  </header>
+
+  <!-- Telemetry & Wake Mode Bar -->
+  <div class="hud-layer grid grid-cols-4 gap-1.5 my-2 text-center font-orbitron text-[10px]">
+    <div class="bg-slate-950/65 backdrop-blur-xs border border-cyan-500/25 rounded py-1.5 px-1">
+      <span class="text-slate-400 block text-[8px]">STATE</span>
+      <span id="statusText" class="text-cyan-400 font-bold">READY</span>
+    </div>
+    <div class="bg-slate-950/65 backdrop-blur-xs border border-cyan-500/25 rounded py-1.5 px-1">
+      <span class="text-slate-400 block text-[8px]">WAKE WATCH</span>
+      <span id="wakeStatusText" class="text-amber-300 font-bold">MANUAL</span>
+    </div>
+    <div class="bg-slate-950/65 backdrop-blur-xs border border-cyan-500/25 rounded py-1.5 px-1">
+      <span class="text-slate-400 block text-[8px]">LANGUAGE</span>
+      <span id="langStatusText" class="text-amber-300 font-bold">ENGLISH</span>
+    </div>
+    <div class="bg-slate-950/65 backdrop-blur-xs border border-cyan-500/25 rounded py-1.5 px-1">
+      <span class="text-slate-400 block text-[8px]">GEMINI AI</span>
+      <span id="geminiStatusText" class="text-rose-400 font-bold">NO KEY</span>
+    </div>
+  </div>
+
+  <!-- Central Arc Reactor over Wave Interference -->
+  <main class="hud-layer flex-1 flex flex-col items-center justify-center my-1">
+    <div onclick="startActiveSession()" class="relative w-48 h-48 sm:w-60 sm:h-60 flex items-center justify-center cursor-pointer">
+      <div class="ring-cw absolute inset-1 rounded-full border-2 border-dashed border-cyan-400/60"></div>
+      <div class="ring-ccw absolute inset-4 rounded-full border-4 border-t-cyan-400 border-b-blue-600 border-l-transparent border-r-transparent"></div>
+      <div id="arcCore" class="core-idle w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-gradient-to-br from-cyan-950/90 via-slate-950/95 to-blue-950/90 border-2 border-cyan-400 flex flex-col items-center justify-center text-center p-2 transition-all">
+        <svg class="w-8 h-8 text-cyan-300 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+        </svg>
+        <span id="coreLabel" class="font-orbitron text-[10px] font-bold tracking-widest text-cyan-200">HEY JARVIS</span>
+      </div>
+    </div>
+
+    <!-- Wake Word & Action Controls -->
+    <div class="flex flex-wrap justify-center gap-1.5 mt-3 max-w-2xl">
+      <button onclick="enableWakeWatch()" class="px-2.5 py-1 rounded-full bg-emerald-950/75 border border-emerald-400/45 text-[11px] text-emerald-300 font-semibold">
+        ● Enable "Hey Jarvis" Wake
+      </button>
+      <button onclick="stopJarvisSession()" class="px-2.5 py-1 rounded-full bg-rose-950/75 border border-rose-400/45 text-[11px] text-rose-300 font-semibold">
+        ■ Off ("Ok Thanks")
+      </button>
+      <button onclick="toggleTorch()" class="px-2.5 py-1 rounded-full bg-amber-950/75 border border-amber-400/45 text-[11px] text-amber-300 font-semibold">
+        ⚡ Torch Toggle
+      </button>
+      <button onclick="runCommand('who is your creator')" class="px-2.5 py-1 rounded-full bg-slate-950/80 border border-cyan-500/35 text-[11px] text-cyan-300">
+        Creator Details
+      </button>
+    </div>
+
+    <!-- Action Quick-Trigger Strip -->
+    <div id="actionStrip" class="hidden w-full max-w-2xl mt-2 bg-cyan-950/60 backdrop-blur-xs border border-cyan-400/45 rounded-lg px-3 py-2 flex items-center justify-between gap-2 text-xs">
+      <span id="actionStripText" class="text-cyan-200 font-semibold truncate">Action ready</span>
+      <a id="actionStripLink" href="#" target="_blank" rel="noopener" class="shrink-0 px-3 py-1 rounded bg-cyan-400 text-slate-950 font-orbitron font-bold text-[10px]">
+        OPEN NOW
+      </a>
+    </div>
+
+    <!-- Live Log -->
+    <div id="chatLog" class="w-full max-w-2xl h-40 sm:h-48 mt-2.5 bg-slate-950/75 backdrop-blur-xs border border-cyan-500/30 rounded-lg p-3 overflow-y-auto space-y-2 text-sm">
+      <div class="text-cyan-300">
+        <span class="font-orbitron text-xs font-bold text-cyan-400">[J.A.R.V.I.S.]:</span>
+        Wave interference matrix active on main display, Pawan Dnyanoba Gaikwad. Say <b>"Hey Jarvis"</b> to start, <b>"On torch"</b> for flashlight, <b>"What's time"</b>, <b>"Open YouTube and search [video] and tap on 1st video"</b>, or <b>"Ok Thanks"</b> to stop.
+      </div>
+    </div>
+  </main>
+
+  <!-- Floating Quick-Access Circle Wave Button -->
+  <div id="quickWaveOrb" onclick="startActiveSession()" title="Quick Access J.A.R.V.I.S.">
+    <div class="w-14 h-14 rounded-full bg-gradient-to-br from-cyan-400/95 to-blue-700/95 border-2 border-cyan-100 shadow-[0_0_24px_rgba(0,243,255,0.9)] flex flex-col items-center justify-center">
+      <span class="font-orbitron text-[9px] font-black text-slate-950 leading-none">J.A.R.</span>
+      <span class="font-orbitron text-[8px] font-bold text-slate-950 leading-tight">WAVE</span>
+    </div>
+  </div>
+
+  <!-- Bottom Input -->
+  <footer class="hud-layer w-full max-w-2xl mx-auto pt-2">
+    <form onsubmit="handleTextForm(event)" class="flex gap-2">
+      <input
+        id="commandInput"
+        type="text"
+        placeholder="Type command (English or मराठी): 'open youtube and search song and tap on 1st video', 'what's time', 'on torch'..."
+        class="flex-1 bg-slate-950/85 border border-cyan-500/40 rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400"
+      />
+      <button type="submit" class="px-4 py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-bold text-xs rounded-lg tracking-wider">
+        SEND
+      </button>
+    </form>
+  </footer>
+
+  <!-- Gemini API Key Modal -->
+  <div id="apiModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-cyan-500/50 rounded-xl max-w-md w-full p-5">
+      <h2 class="font-orbitron text-base font-bold text-cyan-400 mb-1">GOOGLE GEMINI API KEY</h2>
+      <p class="text-xs text-slate-300 mb-3">
+        Paste your API key from <b>aistudio.google.com</b>. Stored locally in your browser (`localStorage`).
+      </p>
+      <input id="geminiKeyInput" type="password" placeholder="AIzaSy..." class="w-full bg-slate-950 border border-cyan-500/40 rounded px-3 py-2 text-sm text-white mb-4" />
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('apiModal')" class="px-3.5 py-1.5 rounded border border-slate-600 text-xs text-slate-300">CANCEL</button>
+        <button onclick="saveGeminiKey()" class="px-4 py-1.5 rounded bg-cyan-500 text-slate-950 font-orbitron font-bold text-xs">SAVE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contacts Modal -->
+  <div id="contactsModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-emerald-500/50 rounded-xl max-w-md w-full p-5">
+      <h2 class="font-orbitron text-base font-bold text-emerald-400 mb-1">VOICE CALL CONTACTS</h2>
+      <p class="text-xs text-slate-300 mb-3">Save names so saying <b>"Call Mom"</b> dials immediately.</p>
+      <div class="flex gap-2 mb-3">
+        <input id="cName" type="text" placeholder="Name (e.g. Mom)" class="w-1/2 bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white" />
+        <input id="cPhone" type="tel" placeholder="+91 9403473255" class="w-1/2 bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white" />
+      </div>
+      <button onclick="addContact()" class="w-full py-1.5 mb-3 rounded bg-emerald-500 text-slate-950 font-orbitron font-bold text-xs">+ SAVE CONTACT</button>
+      <div id="contactsList" class="max-h-36 overflow-y-auto space-y-1.5 text-xs mb-3"></div>
+      <div class="flex justify-end">
+        <button onclick="closeModal('contactsModal')" class="px-4 py-1.5 rounded border border-slate-600 text-xs text-slate-300">CLOSE</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // J.A.R.V.I.S. CORE — CREATOR: PAWAN DNYANOBA GAIKWAD
+    // =========================================================================
+    const CREATOR_PROFILE = {
+      name: "PAWAN DNYANOBA GAIKWAD",
+      phone: "9403473255",
+      email: "pawang77755@gmail.com",
+      schoolClass: "Class 10 in Godavari Public School"
+    };
+
+    let geminiKey = localStorage.getItem("jarvis_gemini_key") || "";
+    let contacts = JSON.parse(localStorage.getItem("jarvis_contacts") || "{}");
+    let marathiMode = localStorage.getItem("jarvis_marathi") === "true";
+    let wakeWatchActive = false;
+    let sessionAwake = true;
+    let isListening = false;
+    let currentVisualState = "idle";
+    let torchTrack = null;
+    let torchOn = false;
+
+    const synth = window.speechSynthesis;
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+
+    const arcCore = document.getElementById("arcCore");
+    const coreLabel = document.getElementById("coreLabel");
+    const statusText = document.getElementById("statusText");
+    const wakeStatusText = document.getElementById("wakeStatusText");
+    const langStatusText = document.getElementById("langStatusText");
+    const geminiStatusText = document.getElementById("geminiStatusText");
+    const chatLog = document.getElementById("chatLog");
+
+    // =========================================================================
+    // FULL-SCREEN CIRCULAR WAVE INTERFERENCE RENDERER
+    // =========================================================================
+    const waveCanvas = document.getElementById("waveInterferenceCanvas");
+    const wCtx = waveCanvas.getContext("2d");
+    let waveTime = 0;
+
+    function resizeWaveCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      waveCanvas.width = window.innerWidth * dpr;
+      waveCanvas.height = window.innerHeight * dpr;
+      wCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resizeWaveCanvas);
+    resizeWaveCanvas();
+
+    function renderWaveInterference() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      wCtx.clearRect(0, 0, w, h);
+
+      // Two offset circular wave sources creating constructive/destructive interference bands
+      const c1 = { x: w * 0.5, y: h * 0.41 };
+      const c2 = { x: w * 0.5 + Math.cos(waveTime * 0.7) * (w * 0.16), y: h * 0.41 + Math.sin(waveTime * 0.5) * 28 };
+
+      let primaryRGB = "0, 243, 255";
+      let secondaryRGB = "37, 99, 235";
+      let speedMul = 1.0;
+      let ampMul = 1.0;
+
+      if (currentVisualState === "listening") {
+        primaryRGB = "239, 68, 68";
+        secondaryRGB = "249, 115, 22";
+        speedMul = 1.85;
+        ampMul = 1.45;
+      } else if (currentVisualState === "speaking") {
+        primaryRGB = "16, 185, 129";
+        secondaryRGB = "0, 243, 255";
+        speedMul = 2.1;
+        ampMul = 1.6;
+      } else if (currentVisualState === "thinking") {
+        primaryRGB = "245, 158, 11";
+        secondaryRGB = "0, 243, 255";
+        speedMul = 1.5;
+        ampMul = 1.2;
+      } else if (currentVisualState === "off") {
+        primaryRGB = "100, 116, 139";
+        secondaryRGB = "51, 65, 85";
+        speedMul = 0.25;
+        ampMul = 0.35;
+      }
+
+      waveTime += 0.022 * speedMul;
+      const maxR = Math.hypot(w, h) * 0.65;
+      const ringCount = 26;
+      const spacing = maxR / ringCount;
+
+      // Primary circular interference wave fronts
+      for (let i = 1; i <= ringCount; i++) {
+        const baseR = ((i * spacing + waveTime * 34) % maxR);
+        const phase = Math.sin(baseR * 0.035 - waveTime * 3.2);
+        const alpha = Math.max(0.03, (1 - baseR / maxR) * (0.14 + Math.abs(phase) * 0.22 * ampMul));
+
+        wCtx.beginPath();
+        wCtx.arc(c1.x, c1.y, baseR, 0, Math.PI * 2);
+        wCtx.strokeStyle = `rgba(${primaryRGB}, ${alpha.toFixed(3)})`;
+        wCtx.lineWidth = 1.2 + Math.max(0, phase) * 1.4 * ampMul;
+        wCtx.stroke();
+
+        // Secondary traveling circular wave for interference pattern
+        const r2 = ((i * spacing + waveTime * 27) % maxR);
+        const alpha2 = Math.max(0.02, (1 - r2 / maxR) * 0.14 * ampMul);
+        wCtx.beginPath();
+        wCtx.arc(c2.x, c2.y, r2, 0, Math.PI * 2);
+        wCtx.strokeStyle = `rgba(${secondaryRGB}, ${alpha2.toFixed(3)})`;
+        wCtx.lineWidth = 1.0;
+        wCtx.stroke();
+      }
+
+      // Modulated standing-wave interference ring around the center core
+      const coreR = Math.min(w, h) * 0.22;
+      wCtx.beginPath();
+      const lobes = 18;
+      const steps = 180;
+      for (let s = 0; s <= steps; s++) {
+        const theta = (s / steps) * Math.PI * 2;
+        const interference =
+          Math.sin(theta * lobes + waveTime * 3.5) * 6 * ampMul +
+          Math.cos(theta * 6 - waveTime * 2.2) * 4 * ampMul;
+        const rad = coreR + interference;
+        const px = c1.x + Math.cos(theta) * rad;
+        const py = c1.y + Math.sin(theta) * rad;
+        if (s === 0) wCtx.moveTo(px, py);
+        else wCtx.lineTo(px, py);
+      }
+      wCtx.closePath();
+      wCtx.strokeStyle = `rgba(${primaryRGB}, 0.55)`;
+      wCtx.lineWidth = 1.8;
+      wCtx.stroke();
+
+      requestAnimationFrame(renderWaveInterference);
+    }
+    requestAnimationFrame(renderWaveInterference);
+
+    // =========================================================================
+    // ROUGH DEEP MALE VOICE ENGINE (Web Audio + SpeechSynthesis)
+    // =========================================================================
+    let audioCtx = null;
+    let roughGain = null;
+
+    function initRoughAudioBus() {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) {
+          audioCtx = new AudioContextClass();
+          // Subtle low-end growl / rough formant shaper using a low-shelf + waveshaper
+          const lowShelf = audioCtx.createBiquadFilter();
+          lowShelf.type = "lowshelf";
+          lowShelf.frequency.value = 185;
+          lowShelf.gain.value = 8.5;
+
+          const shaper = audioCtx.createWaveShaper();
+          const curve = new Float32Array(256);
+          for (let i = 0; i < 256; i++) {
+            const x = (i * 2) / 256 - 1;
+            curve[i] = Math.tanh(x * 1.65);
+          }
+          shaper.curve = curve;
+
+          roughGain = audioCtx.createGain();
+          roughGain.gain.value = 0.015;
+
+          // Subtle low vocal-chest rumble oscillator active while speaking
+          const chestOsc = audioCtx.createOscillator();
+          chestOsc.type = "sawtooth";
+          chestOsc.frequency.value = 74; // Deep male vocal fundamental
+
+          const chestFilter = audioCtx.createBiquadFilter();
+          chestFilter.type = "lowpass";
+          chestFilter.frequency.value = 155;
+
+          chestOsc.connect(chestFilter);
+          chestFilter.connect(roughGain);
+          roughGain.connect(audioCtx.destination);
+          chestOsc.start();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+      } catch (_) {}
+    }
+
+    function setRoughRumble(active) {
+      if (!audioCtx || !roughGain) return;
+      const now = audioCtx.currentTime;
+      roughGain.gain.cancelScheduledValues(now);
+      roughGain.gain.setTargetAtTime(active ? 0.022 : 0.0001, now, 0.04);
+    }
+
+    function pickRoughMaleVoice(voices, us
